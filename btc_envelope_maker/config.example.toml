@@ -2,6 +2,9 @@ brand_name = "bitposta.com"
 tagline = "بیت‌پستا"
 contact = "bitposta.com   |   09113458375@bitposta.com"
 logo = "logo.png"
+# لوگوی خریدار سازمانی (اختیاری). مثلاً: "farazsms.png" یا مسیر کامل.
+# روی وجه بیرونیِ خالیِ پاکتِ مهروموم‌شده (پشت زبانهٔ بالایی) و روی برگ راهنما چاپ می‌شود.
+customer_logo = ""
 accent_color = "#1f3a5f"
 serial_prefix = ""
 # "digits" (default, 9-char stem) | "compact" (7-char stem) | "short" (5-char stem)

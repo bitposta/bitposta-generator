@@ -50,9 +50,28 @@ https://b.tc4fun.ir
 
 مطالعه شود
 
-Public companions link to `https://b.tc4fun.ir/s/<serial>`. These are public
+Public companions link to `https://bitposta.com/s/<serial>`. These are public
 Bitcoin receiving addresses, not raw public keys. The secret is the BIP39 recovery
 phrase (12 or 24 words), retaining the existing BIP84 derivation.
+
+### Buyer logo on a corporate order
+
+`--customer-logo path/to/logo.png` (or `customer_logo` in the config) prints the
+buyer's own mark on a corporate run. Nothing changes without it.
+
+A sealed envelope shows two outside faces: the panel back with the address QR, and
+the blank back of the folded top flap. The buyer logo goes on that blank face, on
+both the full-A4 and the card-sized layout. Physically that paper is the top-flap
+band of the BACK page (sheet y 189..297 mm on the full A4, leaf y 82..148 mm on a
+card leaf), so the image is drawn there and turned 180 degrees: folding a flap over
+a horizontal crease, on paper printed mirrored for long-edge duplex, reverses both
+axes, and the logo then reads upright on the closed, sealed packet. It is kept
+clear of the seal tab, of its Bitcoin mark, and of both fold creases. The public
+companion leaf carries the same logo on every card, between the serial and the two
+QR codes; that leaf is printed simplex, so the image is not turned there.
+
+Print a preview and fold it: placement is verified against the fold geometry, but
+only a physical fold proves your printer's registration and orientation.
 
 Folding reference: Method 3 in
 https://noteandwish.com/blogs/journal-lab/regency-era-letter-folding-tutorial-jane-austen-style

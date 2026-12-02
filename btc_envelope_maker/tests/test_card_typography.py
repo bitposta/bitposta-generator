@@ -17,7 +17,7 @@ def test_card_words_and_back_are_larger_and_bold(monkeypatch):
     serial = next((a, k) for a, k in calls if a[1] == rec.serial)
     assert serial[0][5] >= 8 and serial[1].get('bold')
     calls.clear()
-    gen.draw_regency_card_back(Mock(), rec, 0, False)
+    gen.draw_regency_card_back(Mock(), cfg, rec, 0, False)
     assert calls
     assert all(k.get('bold') for a, k in calls)
     assert next(a[5] for a, k in calls if a[1] == rec.serial) >= 9

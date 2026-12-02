@@ -85,6 +85,7 @@ DEFAULTS = {
     "tagline": "",
     "contact": "bitposta.com   |   09113458375@bitposta.com",
     "logo": "",
+    "customer_logo": "",
     "accent_color": "#1f3a5f",
     "serial_prefix": "",
     "serial_minsec": "digits",
@@ -346,6 +347,16 @@ def load_config(path: Path) -> dict:
             cfg["_logo"] = p
         else:
             print(f"warning: logo file not found ({p}) - continuing without a logo.")
+    # The buyer's own logo (corporate orders). Optional everywhere: without it the
+    # blank outside face of a sealed envelope stays blank.
+    cfg["_customer_logo"] = None
+    if cfg.get("customer_logo"):
+        p = Path(cfg["customer_logo"])
+        p = p if p.is_absolute() else cfg["_dir"] / p
+        if p.exists():
+            cfg["_customer_logo"] = p
+        else:
+            print(f"warning: customer logo file not found ({p}) - continuing without it.")
     return cfg
 
 
@@ -859,6 +870,31 @@ def draw_logo(c, path, x: float, y: float, max_w: float, max_h: float) -> None:
     c.drawImage(img, x, y + (max_h - ih * k) / 2, iw * k, ih * k, mask="auto")
 
 
+def draw_customer_logo(c, path, cx: float, cy: float, max_w: float, max_h: float,
+                       rotate: bool = False) -> None:
+    """Draw the buyer's logo centred on (cx, cy), scaled to fit, never cropped.
+
+    ``rotate`` turns the image 180 degrees. The sealed Regency packet shows two
+    outside faces; one is the panel back with the address QR, the other is the
+    back of the folded top flap and is otherwise blank paper. A logo printed on
+    that blank face is drawn inside the flap band of the BACK page and turned
+    upside down, because folding a flap over a horizontal crease, on paper whose
+    back is printed mirrored for long-edge duplex, reverses both axes.
+    """
+    if not path:
+        return
+    img = ImageReader(str(path))
+    iw, ih = img.getSize()
+    k = min(max_w / iw, max_h / ih)
+    w, h = iw * k, ih * k
+    c.saveState()
+    c.translate(cx, cy)
+    if rotate:
+        c.rotate(180)
+    c.drawImage(img, -w / 2, -h / 2, w, h, mask="auto")
+    c.restoreState()
+
+
 def watermark(c, W: float, H: float) -> None:
     c.saveState()
     c.setFillColor(RED)
@@ -1039,7 +1075,13 @@ def draw_regency_inside(c, cfg: dict, rec: Wallet, preview: bool) -> None:
         "Body", 8, align="center", color=RED)
 
 
-def draw_regency_back(c, rec: Wallet, preview: bool) -> None:
+REGENCY_FLAP_BAND = 108.0        # sheet height minus the top fold: 297 - 189
+REGENCY_BUYER_LOGO_CY = 243.0    # centre of that band (189..297); folds onto packet centre
+REGENCY_BUYER_LOGO_MAX_W = 84.0
+REGENCY_BUYER_LOGO_MAX_H = 24.0
+
+
+def draw_regency_back(c, cfg: dict, rec: Wallet, preview: bool) -> None:
     # Portrait, long-edge duplex: x_back = 210 - x_front. The central panel
     # is symmetric about x=105, so its location remains unchanged.
     draw_qr(c, rec.address, 89 * mm, 143 * mm, 32 * mm)
@@ -1050,6 +1092,12 @@ def draw_regency_back(c, rec: Wallet, preview: bool) -> None:
     put(c, "https://bitposta.com", 105 * mm, 110 * mm, "Body", 12, align="center")
     draw_block(c, "مطالعه شود", 57 * mm, 105 * mm, 96 * mm, 8 * mm,
                "Body", 10, align="center", bold=True)
+    # The blank outside face of the sealed envelope is the back of the top flap,
+    # i.e. sheet y 189..297. The buyer's logo lives there, centred on the sheet
+    # axis (so duplex mirroring cannot shift it) and turned 180 degrees.
+    draw_customer_logo(c, cfg.get("_customer_logo"), 105 * mm,
+                       REGENCY_BUYER_LOGO_CY * mm, REGENCY_BUYER_LOGO_MAX_W * mm,
+                       REGENCY_BUYER_LOGO_MAX_H * mm, rotate=True)
     if preview:
         c.saveState()
         c.translate(55.5 * mm, 82 * mm)
@@ -1066,6 +1114,10 @@ def draw_regency_accounts(c, cfg: dict, wallets: list[Wallet], preview: bool) ->
         c.setStrokeColor(CUT)
         c.rect(0, 0, 96 * mm, 137 * mm)
         put(c, rec.serial, 48 * mm, 128 * mm, "Body", 11, align="center")
+        # Buyer logo on the guidance leaf: a public, simplex print, so it reads
+        # the right way up and sits in the clear band between serial and QRs.
+        draw_customer_logo(c, cfg.get("_customer_logo"), 48 * mm, 121.5 * mm,
+                           60 * mm, 9 * mm)
         draw_qr(c, rec.address, 6 * mm, 84 * mm, 32 * mm)
         link = "https://bitposta.com/s/" + rec.serial
         draw_qr(c, link, 58 * mm, 84 * mm, 32 * mm)
@@ -1111,6 +1163,13 @@ CARD_SERIAL_INSET = 6.5
 # requirement, not a cosmetic one: ink on a crease cracks when the paper folds.
 CARD_TEXT_INSET = 9.0
 CARD_FLAP_TEXT_TOP = 5.0
+# Buyer logo on the closed card packet's blank outside face. That face is the
+# back of the folded top flap, i.e. the band y 82..148 of the BACK leaf, so the
+# image is drawn there (clear of the seal tab and its Bitcoin mark) and turned
+# 180 degrees. 108 mm folds onto 56 mm, just above the packet's centre line.
+CARD_BUYER_LOGO_CY = 108.0
+CARD_BUYER_LOGO_MAX_W = 56.0
+CARD_BUYER_LOGO_MAX_H = 14.0
 
 
 def draw_card_secret(c, cfg: dict, rec: Wallet, W: float, H: float) -> None:
@@ -1239,13 +1298,18 @@ def draw_regency_card_inside(c, cfg: dict, rec: Wallet, leaf_y: float, preview: 
     c.restoreState()
 
 
-def draw_regency_card_back(c, rec: Wallet, leaf_y: float, preview: bool) -> None:
+def draw_regency_card_back(c, cfg: dict, rec: Wallet, leaf_y: float, preview: bool) -> None:
     """Public face: address QR and the warning, inside the panel area only."""
     c.saveState()
     c.translate(CARD_LEAF_X * mm, leaf_y * mm)
     draw_leaf_guides(c, CARD_LEAF_W * mm, CARD_LEAF_H * mm)
     draw_bitcoin_mark(c, CARD_LEAF_W * mm / 2 - 3 * mm,
                       (CARD_LEAF_H - CARD_SEAL_TAB) * mm + 1.5 * mm, 6 * mm)
+    # The panel carries the address QR; the rest of the sealed packet's outside
+    # is the blank back of the top flap, which is where the buyer's logo goes.
+    draw_customer_logo(c, cfg.get("_customer_logo"), CARD_LEAF_W * mm / 2,
+                       CARD_BUYER_LOGO_CY * mm, CARD_BUYER_LOGO_MAX_W * mm,
+                       CARD_BUYER_LOGO_MAX_H * mm, rotate=True)
     c.saveState()
     c.translate(CARD_PANEL_X * mm, CARD_PANEL_Y * mm)
     W, H = CARD_ENV_W * mm, CARD_ENV_H * mm
@@ -1276,7 +1340,7 @@ def render_regency_card(cfg: dict, wallets: list[Wallet], target, preview: bool)
             draw_regency_card_inside(cv, cfg, rec, i * CARD_LEAF_H, preview)
         cv.showPage()
         for i, rec in enumerate(pair):
-            draw_regency_card_back(cv, rec, i * CARD_LEAF_H, preview)
+            draw_regency_card_back(cv, cfg, rec, i * CARD_LEAF_H, preview)
         cv.showPage()
     for start in range(0, len(wallets), 4):
         draw_regency_accounts(cv, cfg, wallets[start:start + 4], preview)
@@ -1295,7 +1359,7 @@ def render_regency(cfg: dict, wallets: list[Wallet], target, preview: bool) -> i
     for rec in wallets:
         draw_regency_inside(cv, cfg, rec, preview)
         cv.showPage()
-        draw_regency_back(cv, rec, preview)
+        draw_regency_back(cv, cfg, rec, preview)
         cv.showPage()
     for start in range(0, len(wallets), 4):
         draw_regency_accounts(cv, cfg, wallets[start:start + 4], preview)
@@ -1387,6 +1451,10 @@ def main() -> None:
     ap.add_argument("--db", help="database connection string: sqlite:///wallets.db or postgresql://user:pass@host/db "
                                  "(stores serial + public address only). Also read from env BTC_DB_URL or config db_url")
     ap.add_argument("--db-table", help="table name (default from config: wallets)")
+    ap.add_argument("--customer-logo",
+                    help="the buyer's logo (PNG/JPG) for a corporate order: printed on the blank "
+                         "outside face of each sealed regency envelope and on the public guidance "
+                         "leaf. Overrides config 'customer_logo'.")
     args = ap.parse_args()
 
     if not args.preview and not args.acknowledge_offline:
@@ -1399,6 +1467,17 @@ def main() -> None:
         cfg["layout"] = "regency"
     if args.regency_card:
         cfg["layout"] = "regency_card"
+    if args.customer_logo:
+        # An explicit flag is a promise: a missing or unreadable file stops the run
+        # here, before any key exists.
+        logo = Path(args.customer_logo).expanduser()
+        if not logo.is_file():
+            sys.exit(f"Customer logo not found: {logo}")
+        try:
+            ImageReader(str(logo)).getSize()
+        except Exception:
+            sys.exit(f"Customer logo could not be read as an image: {logo}")
+        cfg["_customer_logo"] = logo
     register_fonts(cfg)
     plan = make_plan(cfg)
     self_test()
