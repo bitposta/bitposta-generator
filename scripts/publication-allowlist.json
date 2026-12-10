@@ -34,6 +34,7 @@
   "btc_envelope_maker/tests/test_generator_security.py",
   "btc_envelope_maker/tests/test_guide_geometry.py",
   "btc_envelope_maker/tests/test_nfc_bindings.py",
+  "btc_envelope_maker/tests/test_persian_guide.py",
   "btc_envelope_maker/tests/test_provenance.py",
   "btc_envelope_maker/tests/test_public_contract.py",
   "btc_envelope_maker/tests/test_public_metadata.py",

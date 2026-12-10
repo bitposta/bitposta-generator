@@ -8,8 +8,13 @@ The owner's requirements, stated twice now:
   3. On the paper's top area (the flap with the guidance text), the text is
      centred and kept clear of both hatch lines.
   4. The recovery words are bold.
+  5. No vertical guide line on either face, and the outside face carries no line
+     at all: the vertical marks read as cut lines and the buyer holds that side.
+  6. The only cut mark left is HORIZONTAL and short - a few centimetres in from
+     each end of the leaf's top and bottom edge. No closed box around the leaf.
+  7. The reverse of the public accounts leaf is the plain-language wallet guide.
 
-Written before the change so every assertion below fails on the old geometry.
+Written before each change so every assertion below fails on the old geometry.
 """
 import math
 
@@ -76,24 +81,78 @@ def test_fold_creases_never_run_edge_to_edge(monkeypatch):
             assert max(x1, x2) <= W - 2 * gen.mm
 
 
-def test_fold_creases_are_symmetric_at_both_ends(monkeypatch):
+def test_horizontal_crease_ticks_are_symmetric_at_both_ends(monkeypatch):
     """Both ends of a crease carry a tick, so the operator sees the mark either way."""
     folds = fold_segments(monkeypatch)
-    verticals = [s for s in folds if abs(s[0] - s[2]) < 0.01]
     horizontals = [s for s in folds if abs(s[1] - s[3]) < 0.01]
-    assert len(verticals) == 4, 'two vertical creases x two corner ticks each'
     assert len(horizontals) == 4, 'two horizontal creases x two corner ticks each'
-    H = gen.CARD_LEAF_H * gen.mm
     W = gen.CARD_LEAF_W * gen.mm
     # Group the ticks per crease: each crease must have one at each end.
-    for x in {round(s[0], 3) for s in verticals}:
-        ends = sorted(min(s[1], s[3]) for s in verticals if abs(s[0] - x) < 0.01)
-        assert len(ends) == 2, 'each vertical crease needs two ticks'
-        assert ends[0] < H * 0.35 and ends[1] > H * 0.65, 'one near the bottom, one near the top'
     for y in {round(s[1], 3) for s in horizontals}:
         ends = sorted(min(s[0], s[2]) for s in horizontals if abs(s[1] - y) < 0.01)
         assert len(ends) == 2, 'each horizontal crease needs two ticks'
         assert ends[0] < W * 0.35 and ends[1] > W * 0.65, 'one near the left, one near the right'
+
+
+def test_no_vertical_guide_line_is_drawn_on_the_inside_face(monkeypatch):
+    """The owner: the two vertical marks read as cut lines - they must be gone.
+
+    Only the horizontal creases (bottom flap, top fold) keep their corner ticks;
+    the side folds are made from the panel's own width instead of a printed mark.
+    """
+    folds = fold_segments(monkeypatch)
+    verticals = [s for s in folds if abs(s[0] - s[2]) < 0.01]
+    assert verticals == [], f'no vertical guide line may be printed: {verticals}'
+
+
+def test_cut_marks_are_short_horizontal_segments_at_the_two_ends(monkeypatch):
+    """The owner: no box around the leaf, no vertical line, a few cm at each side.
+
+    A repeated requirement, and the expensive one to get wrong: a printed vertical
+    line through the packet gets folded (cracking the ink) or gets followed (cutting
+    the envelope in half).
+    """
+    calls = []
+
+    class FakeCanvas:
+        def __init__(self): self.color = None
+        def saveState(self): pass
+        def restoreState(self): pass
+        def setStrokeColor(self, color): self.color = color
+        def setLineWidth(self, *a): pass
+        def setDash(self, *a, **k): pass
+        def rect(self, *a, **k): calls.append(('rect', a))
+        def line(self, x1, y1, x2, y2): calls.append((self.color, (x1, y1, x2, y2)))
+
+    W = gen.CARD_LEAF_W * gen.mm
+    H = gen.CARD_LEAF_H * gen.mm
+    gen.draw_leaf_guides(FakeCanvas(), W, H)
+    assert not [c for c in calls if c[0] == 'rect'], 'no closed box around the leaf'
+    cut = [seg for color, seg in calls if color is gen.CUT]
+    assert cut, 'the operator still needs a cut mark on the short edges'
+    tick = gen.CUT_TICK * gen.mm
+    for x1, y1, x2, y2 in cut:
+        assert abs(y1 - y2) < 0.01, 'cut marks are horizontal only'
+        assert min(x1, x2) in (0, W - tick), 'a cut mark starts at a leaf end'
+        assert abs(abs(x2 - x1) - tick) < 0.01, 'a cut mark is only a few cm long'
+
+
+def test_the_outside_face_carries_no_guide_line_at_all():
+    """The buyer holds that side: no cut border, no crease tick, no hatch."""
+    calls = []
+
+    class FakeCanvas:
+        def saveState(self): pass
+        def restoreState(self): pass
+        def setStrokeColor(self, *a): pass
+        def setLineWidth(self, *a): pass
+        def setDash(self, *a, **k): pass
+        def rect(self, *a, **k): calls.append(('rect', a))
+        def line(self, *a): calls.append(('line', a))
+
+    gen.draw_leaf_guides(FakeCanvas(), gen.CARD_LEAF_W * gen.mm, gen.CARD_LEAF_H * gen.mm,
+                         inside=False)
+    assert calls == [], 'the outside face must stay free of every guide line'
 
 
 def test_seal_tab_line_is_also_a_corner_mark_not_full_width():

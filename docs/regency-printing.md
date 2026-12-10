@@ -16,17 +16,19 @@ and ONE A4 public companion leaf, not one physical leaf. Output retains restrict
 permissions, rollback cleanup, and the public-only ledger. Recovery words are
 printed directly on each envelope's inward face, never on a separate insert.
 
-For one group, `sheets.pdf` contains nine A4 portrait pages:
+For one group, `sheets.pdf` contains ten A4 portrait pages:
 
 - 1/2: inside/back of envelope 1
 - 3/4: inside/back of envelope 2
 - 5/6: inside/back of envelope 3
 - 7/8: inside/back of envelope 4
 - 9: four public companion cards; each has address QR, serial lookup QR and explanation
+- 10: the reverse of that companion leaf - the three-step BlueWallet guide
 
 For N groups, pages 1 through 8N are duplex envelope pairs. Pages 8N+1 through 9N
-are public companions, printed separately. Never send the whole SECRET PDF to an
-online print service, even if only requesting its public pages.
+are public companion leaves, each followed by its own guide back, printed
+separately. Never send the whole SECRET PDF to an online print service, even if
+only requesting its public pages.
 
 Print envelope pages at ACTUAL SIZE / 100%, A4 portrait, duplex, FLIP ON LONG EDGE.
 Do not use fit-to-page or booklet mode. Print companion pages separately, simplex.
@@ -46,7 +48,7 @@ The back bears the address QR and this notice, with the URL on its own line:
 
 هشدار: قبل از باز کردن سایت
 
-https://b.tc4fun.ir
+https://bitposta.com
 
 مطالعه شود
 
@@ -93,7 +95,7 @@ gift box. Select with `--regency-card` (or `layout = "regency_card"`); the priva
 
 Each leaf is 171.2 x 148 mm and two leaves stack on one A4 (2 x 148 = 296 mm).
 Leaves are centred horizontally (19.4 mm margins) so long-edge duplex mirrors the
-back onto the same leaf. One group is still four wallets, so `sheets.pdf` has five
+back onto the same leaf. One group is still four wallets, so `sheets.pdf` has six
 A4 pages:
 
 - 1: inside of envelopes 1 and 2 (top leaf, bottom leaf)
@@ -101,9 +103,11 @@ A4 pages:
 - 3: inside of envelopes 3 and 4
 - 4: backs of envelopes 3 and 4
 - 5: four public companion cards
+- 6: the reverse of the companion leaf - the three-step BlueWallet guide
 
-For N groups, pages 1 through 2N are duplex envelope pairs and pages 2N+1 through
-3N are public companions.
+For N groups, pages 1 through 2N are duplex envelope pairs, and pages 2N+1 through
+3N are companion leaves each followed by its own guide back. The pairing holds at
+2N+1/2N+2, 2N+3/2N+4 and so on, so a long-edge duplex run stays aligned.
 
 Leaf geometry, measured from the bottom edge of the leaf:
 
@@ -115,7 +119,8 @@ Leaf geometry, measured from the bottom edge of the leaf:
 
 Fold with the secret face toward you: sides to the centre, bottom up, top down.
 The seal tab then overhangs the back by 12 mm; put the wax seal there, never on
-the address QR. Cut the two leaves apart on the solid border before folding.
+the address QR. Cut the two leaves apart on the horizontal cut marks before
+folding; nothing is printed on the long edges, so the paper's own edge is the cut.
 
 Print at ACTUAL SIZE / 100%, A4 portrait, duplex, FLIP ON LONG EDGE, then the
 companion page simplex.
@@ -126,9 +131,31 @@ retyping. Both are the same secret and both stay inside the sealed panel. The ba
 carries only the public address QR.
 
 The top flap carries cold-storage guidance and the link
-`https://b.tc4fun.ir/security` instead of fold instructions — the crease lines are
-self-explanatory once the cut border is solid and the folds are hatched.
+`https://bitposta.com/security` instead of fold instructions — the crease marks are
+self-explanatory once the cut marks exist and the folds are hatched.
 
-Line convention on the leaf: the outer border is a SOLID line (cut here), the
-fold creases are a fine hatched/dashed grey line (crease here), and the seal-tab
-boundary is the only red dashed line. Never cut a hatched line.
+Line convention on the leaf, after three rounds of the owner asking for a cleaner
+sheet:
+
+- CUT: four short SOLID horizontal marks, 25 mm each, one pair at the top edge and
+  one at the bottom edge, starting at the leaf's left and right end. There is no
+  box around the leaf and no vertical line anywhere: a printed vertical line either
+  gets folded (the ink cracks) or gets followed (the packet is cut in half).
+- FOLD: a fine hatched/dashed grey tick at both ends of each of the two horizontal
+  creases (14 mm), and nothing at all on the two vertical creases — the sides are
+  folded to the centre from the panel's own width.
+- SEAL: the red dashed line at the seal-tab boundary is the only red line.
+- OUTSIDE FACE: no guide line of any kind. The operator cuts and folds with the
+  secret face up.
+
+Never cut a hatched line.
+
+The reverse of the companion leaf carries the buyer-facing BlueWallet guide: three
+numbered steps matching the app screens (add now, import wallet, scan) with a small
+line-art phone per step, the QR-on-the-envelope / QR-inside-the-envelope
+distinction, a red warning, and `bitposta.ir` plus the support mailbox. It holds no
+secret and no QR. Two bidi rules apply to every Persian string here: the base
+direction is forced RTL (otherwise a line starting with a digit or a Latin word is
+ordered left-to-right and the step number and "QR" jump to the opposite edge), and
+guillemets are avoided because they are mirrored in an RTL paragraph and print as
+`»…«`.

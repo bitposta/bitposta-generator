@@ -80,6 +80,10 @@ BLACK = HexColor("#111111")
 
 SHEETS = {"A3": (297, 420), "A4": (210, 297), "A5": (148, 210), "A6": (105, 148), "LETTER": (215.9, 279.4)}
 
+# The one mailbox the printed sheets name. Kept here so the buyer-facing guide and
+# the card footer can never drift apart.
+PRINTABLE_EMAIL = "09113458375@bitposta.com"
+
 DEFAULTS = {
     "brand_name": "bitposta.com",
     "tagline": "",
@@ -672,11 +676,12 @@ class Plan:
     def describe(self, cfg: dict) -> str:
         if self.direction == "regency":
             return ("A4 portrait, Regency Method 3: four envelopes per group\n"
-                    "  each envelope: one A4 leaf, inside + back duplex; one public account leaf per group")
+                    "  each envelope: one A4 leaf, inside + back duplex\n"
+                    "  one public account leaf + its BlueWallet guide back per group")
         if self.direction == "regency_card":
             return ("A4 portrait, card-sized Regency Method 3: four envelopes per group\n"
                     "  two 171.2 x 148 mm leaves per A4, inside + back duplex; sealed packet 85.6 x 54 mm\n"
-                    "  one public account leaf per group")
+                    "  one public account leaf + its BlueWallet guide back per group")
         orient = "landscape" if self.landscape else "portrait"
         if self.direction == "single":
             how = "separate sheets: public cards on one, private cards on the other (same positions)"
@@ -735,7 +740,15 @@ def is_rtl(s: str) -> bool:
 
 
 def shape(s: str) -> str:
-    return get_display(arabic_reshaper.reshape(s)) if is_rtl(s) else s
+    """Reshape Persian and resolve the bidi order as a RIGHT-to-left paragraph.
+
+    python-bidi otherwise takes the base direction from the first strong
+    character, and every line here starts with a digit, a Persian number, or a
+    Latin word: "۱) BlueWallet ..." and "QR داخل پاکت ..." were reordered LTR, so
+    the number jumped to the far left and the QR ended up glued to the next
+    sentence. A string that holds Persian is a Persian paragraph; say so.
+    """
+    return get_display(arabic_reshaper.reshape(s), base_dir="R") if is_rtl(s) else s
 
 
 def text_width(s: str, font: str, size: float) -> float:
@@ -1139,6 +1152,135 @@ def draw_regency_accounts(c, cfg: dict, wallets: list[Wallet], preview: bool) ->
         c.restoreState()
 
 
+# The reverse of the public accounts leaf. Written for a buyer who does not care
+# about technology, and matched to the three screens the owner photographed in the
+# Persian BlueWallet build: the empty wallet list, the "add wallet" sheet, and the
+# import screen with its scan chip. Each step is one line of plain words plus a
+# line-art phone showing the single control to press, so nobody has to read a
+# paragraph to find a button. No wallet jargon: the recovery words are "the QR
+# inside the envelope", the address is "the QR on the envelope".
+ACCOUNTS_GUIDE_TITLE = "راهنمای استفاده از BlueWallet"
+# NO GUILT-MARKS: «» are in Unicode's bidi mirroring table, so inside an RTL
+# paragraph they print as »…« and the label looks like a typo. ASCII double
+# quotes are not mirrored and read correctly on paper.
+ACCOUNTS_GUIDE_STEPS = [
+    'BlueWallet را باز کنید و "هم‌اکنون اضافه کن" را بزنید.',
+    '"واردکردن کیف پول" را بزنید.',
+    '"اسکن" را بزنید: QR پشت پاکت برای دیدن واریزی‌ها، QR داخل پاکت برای فرستادن پول.',
+]
+PERSIAN_DIGITS = "۰۱۲۳۴۵۶۷۸۹"
+ACCOUNTS_GUIDE_WARN = ("QR داخل پاکت را به هیچ‌کس ندهید و در هیچ سایتی وارد نکنید. "
+                       "هر کس آن را داشته باشد می‌تواند پول را بردارد.")
+# The address on the card is the plain domain, not one social profile: the site,
+# the Telegram channel and the Instagram account are all reachable from it.
+# The mailbox sits on its OWN line, with no Persian around it, on purpose. Two
+# alternatives both failed on paper: "ایمیل: 0911...@bitposta.com" let bidi swap
+# the halves around the "@" (printed bitposta.com@09113458375), and wrapping it in
+# LRM printed the control characters as missing-glyph boxes, because the bundled
+# Persian font has no U+200E. A string with no Persian at all is drawn verbatim.
+ACCOUNTS_GUIDE_FOOT = ["راهنما و پشتیبانی: bitposta.ir", PRINTABLE_EMAIL]
+
+GUIDE_ICON_W, GUIDE_ICON_H = 9.5, 16.0          # a phone outline, millimetres
+
+
+def draw_guide_icon(c, x: float, y: float, step: int) -> None:
+    """One line-art phone per step, showing only the control that step is about.
+
+    Thin outlines and two tiny fills: this sheet is printed in bulk by the
+    operator, so every square millimetre of solid ink costs ink and drying time.
+    """
+    w, h = GUIDE_ICON_W * mm, GUIDE_ICON_H * mm
+    c.saveState()
+    c.setStrokeColor(BLACK)
+    c.setLineWidth(0.45)
+    c.roundRect(x, y, w, h, 1.7 * mm, stroke=1, fill=0)
+    c.setLineWidth(0.3)
+    c.line(x + w * 0.36, y + h - 1.2 * mm, x + w * 0.64, y + h - 1.2 * mm)   # speaker
+
+    def pill(cy, pw=0.62, ph=0.062):
+        c.setFillColor(BLACK)
+        c.roundRect(x + w * (1 - pw) / 2, y + h * cy - h * ph / 2, w * pw, h * ph,
+                    0.55 * mm, stroke=0, fill=1)
+
+    def rule(cy, pw=0.44):
+        c.setStrokeColor(BLACK)
+        c.line(x + w * (1 - pw) / 2, y + h * cy, x + w * (1 + pw) / 2, y + h * cy)
+
+    if step == 1:                     # the empty list: text, then the big blue button
+        rule(0.80)
+        rule(0.71, 0.30)
+        pill(0.42)
+    elif step == 2:                   # the sheet: the "import wallet" link at the bottom
+        rule(0.82)
+        pill(0.62)
+        rule(0.30, 0.52)
+    else:                             # the import screen: the scan chip and a viewfinder
+        qs, arm = w * 0.5, w * 0.5 * 0.34
+        qx, qy = x + (w - qs) / 2, y + h * 0.56
+        c.setStrokeColor(BLACK)
+        for sx, sy in ((0, 0), (1, 0), (0, 1), (1, 1)):
+            px, py = qx + sx * qs, qy + sy * qs
+            c.line(px, py, px + (arm if not sx else -arm), py)
+            c.line(px, py, px, py + (arm if not sy else -arm))
+        c.setLineWidth(0.3)
+        c.line(qx - 0.8 * mm, qy + qs / 2, qx + qs + 0.8 * mm, qy + qs / 2)
+        pill(0.16, 0.46)
+    c.restoreState()
+
+
+def draw_regency_accounts_guide(c, cfg: dict, preview: bool) -> None:
+    """The back of the public accounts leaf: the three-step BlueWallet guide.
+
+    One copy per piece of the leaf, in the same four positions as the fronts, so
+    the leaf can be cut with the accounts side up and every piece keeps a whole
+    guide on its back (the layout is symmetric about x=105, so long-edge duplex
+    needs no mirroring). Deliberately no cut or fold line: this side is paper the
+    buyer reads, not paper the operator works from.
+    """
+    accent = HexColor(cfg["accent_color"])
+    inset = 7 * mm
+    icon_w, gap = GUIDE_ICON_W * mm, 3 * mm
+    full_w = 96 * mm - 2 * inset
+    text_w = full_w - icon_w - gap
+    size_title, size_step, size_warn, size_foot = 12.5, 9.4, 9.0, 8.2
+    lead, gap_mm, warn_gap = 1.34, 3.2 * mm, 4.5 * mm
+
+    def block_h(text: str, size: float) -> float:
+        return len(wrap(text, "Body", size, text_w)) * size * lead
+
+    # "۱." and not "۱)": bidi mirrors the parenthesis in an RTL paragraph, so the
+    # printed mark reads "(۱" and looks like a typo.
+    steps = [f"{PERSIAN_DIGITS[n]}. {s}" for n, s in enumerate(ACCOUNTS_GUIDE_STEPS, 1)]
+    row_h = [max(GUIDE_ICON_H * mm, block_h(s, size_step) + 1.2) for s in steps]
+    title_h = size_title * 1.45
+    warn_h = len(wrap(ACCOUNTS_GUIDE_WARN, "Body", size_warn, full_w)) * size_warn * lead + 1.2
+    foot_h = size_foot * 1.7 * len(ACCOUNTS_GUIDE_FOOT)
+    total = title_h + gap_mm + sum(row_h) + gap_mm * (len(row_h) - 1) + warn_gap \
+        + warn_h + gap_mm + foot_h
+    top = (137 * mm + total) / 2
+
+    for i in range(4):
+        row, col = divmod(i, 2)
+        c.saveState()
+        c.translate((7 + col * 100) * mm, (153 - row * 146) * mm)
+        y = draw_block(c, ACCOUNTS_GUIDE_TITLE, inset, top, full_w, title_h,
+                       "Body", size_title, color=accent, align="center", bold=True)
+        y -= gap_mm
+        for n, (text, h) in enumerate(zip(steps, row_h), 1):
+            # An RTL line starts at its RIGHT edge, so the phone sits there: it
+            # reads as the first thing on the line, not as a mark in the margin.
+            draw_guide_icon(c, inset + full_w - icon_w, y - h + (h - GUIDE_ICON_H * mm) / 2, n)
+            draw_block(c, text, inset, y, text_w, h, "Body", size_step, align="right")
+            y -= h + gap_mm
+        y = draw_block(c, ACCOUNTS_GUIDE_WARN, inset, y + gap_mm - warn_gap + gap_mm, full_w,
+                       warn_h, "Body", size_warn, color=RED, align="right", bold=True)
+        draw_block(c, ACCOUNTS_GUIDE_FOOT, inset, y, full_w, foot_h,
+                   "Body", size_foot, color=GRAY, align="center", para_gap=0.15)
+        if preview:
+            watermark(c, 96 * mm, 137 * mm)
+        c.restoreState()
+
+
 # --- card-sized Regency envelopes with a wax-seal tab (two per A4) -------------
 CARD_ENV_W, CARD_ENV_H = 85.6, 54.0            # finished, sealed packet (credit card)
 CARD_LEAF_W = 2 * CARD_ENV_W                   # 171.2: the two sides meet at the centre
@@ -1151,9 +1293,15 @@ CARD_TOP_FLAP = CARD_ENV_H + CARD_SEAL_TAB     # 66: covers the panel and overha
 CARD_PANEL_Y = CARD_BOTTOM_FLAP                # 28
 CARD_TOP_FOLD = CARD_PANEL_Y + CARD_ENV_H      # 82
 
+# Length of each horizontal CUT mark at the leaf's top and bottom edges, measured
+# in from the left and right end. The owner asked for "a few centimetres from each
+# side": long enough to place a ruler, short enough that nothing printed inside the
+# packet runs across the face the buyer sees.
+CUT_TICK = 25.0
+
 # Length of each corner tick that marks a fold crease. Long enough to line a fold
 # up by eye, short enough that the middle of every edge stays clear of ink and
-# the hatch is never mistaken for the solid cut border.
+# the hatch is never mistaken for the solid cut mark.
 FOLD_TICK = 14.0
 # Inset of the serial from the panel's right edge, in mm. The serial used to sit
 # one margin (3 mm) from the crease; it now keeps clear of it.
@@ -1219,32 +1367,44 @@ def draw_card_secret(c, cfg: dict, rec: Wallet, W: float, H: float) -> None:
                color=GRAY, align="center")
 
 
-def draw_leaf_guides(c, W: float, H: float) -> None:
-    """Cut border solid, fold creases hatched, seal-tab line dashed red.
+def draw_leaf_guides(c, W: float, H: float, *, inside: bool = True) -> None:
+    """Cut border solid, the two horizontal creases hatched, seal tab red.
 
     A solid line means "cut here"; a hatched band means "crease here". The two
     must never look alike, or the operator cuts a fold line.
 
     The creases are drawn as CORNER TICKS, not full-length lines: a hatch that
     ran edge to edge read like a second cut border and, worse, crowded the text
-    sitting near the panel edges. Each crease now shows only the first and last
-    few millimetres, which is enough to line up a fold and leaves the middle of
-    every edge clean.
+    sitting near the panel edges.
+
+    The owner asked twice for a cleaner sheet, so two rules now hold:
+      * the VERTICAL creases (the two side folds) carry no mark at all. They read
+        as vertical cut lines and made the leaf look like a grid; the sides are
+        folded to the centre from the panel's own width instead.
+      * the OUTSIDE face (``inside=False``) carries NO guide line whatsoever -
+        no cut border, no crease tick, no seal mark. It is the face the buyer
+        holds, and the operator cuts and folds with the secret face up.
     """
+    if not inside:
+        return
     c.saveState()
-    # cut border: solid, thin
+    # cut marks: solid, thin, and ONLY the horizontal ones - a few centimetres in
+    # from the left and right edges. The owner cut this leaf twice already with a
+    # printed vertical line running through the packet, and a vertical mark inside
+    # the envelope either gets folded or gets followed: both ruin the sheet. The
+    # long edges of the leaf sit on the paper's own edge, so they need no mark.
     c.setStrokeColor(CUT)
     c.setLineWidth(0.3)
-    c.rect(0, 0, W, H, stroke=1, fill=0)
+    cut = CUT_TICK * mm
+    for y in (0, H):
+        c.line(0, y, cut, y)
+        c.line(W - cut, y, W, y)
     # fold creases: short hatched ticks at both ends of each crease
     c.setStrokeColor(FOLD)
     c.setLineWidth(0.35)
     c.setDash(1.2, 1.2)
     tick = FOLD_TICK * mm          # length of each corner tick
-    inset = 2 * mm                 # clear of the solid cut border
-    for x in (CARD_PANEL_X * mm, (CARD_PANEL_X + CARD_ENV_W) * mm):
-        c.line(x, inset, x, inset + tick)
-        c.line(x, H - inset - tick, x, H - inset)
+    inset = 2 * mm                 # clear of the cut marks
     for y in (CARD_BOTTOM_FLAP * mm, CARD_TOP_FOLD * mm):
         c.line(inset, y, inset + tick, y)
         c.line(W - inset - tick, y, W - inset, y)
@@ -1299,10 +1459,14 @@ def draw_regency_card_inside(c, cfg: dict, rec: Wallet, leaf_y: float, preview: 
 
 
 def draw_regency_card_back(c, cfg: dict, rec: Wallet, leaf_y: float, preview: bool) -> None:
-    """Public face: address QR and the warning, inside the panel area only."""
+    """Public face: address QR and the warning, inside the panel area only.
+
+    No guide line is drawn on this face at all: the buyer holds this side, and
+    the operator cuts and folds with the secret face up.
+    """
     c.saveState()
     c.translate(CARD_LEAF_X * mm, leaf_y * mm)
-    draw_leaf_guides(c, CARD_LEAF_W * mm, CARD_LEAF_H * mm)
+    draw_leaf_guides(c, CARD_LEAF_W * mm, CARD_LEAF_H * mm, inside=False)
     draw_bitcoin_mark(c, CARD_LEAF_W * mm / 2 - 3 * mm,
                       (CARD_LEAF_H - CARD_SEAL_TAB) * mm + 1.5 * mm, 6 * mm)
     # The panel carries the address QR; the rest of the sealed packet's outside
@@ -1345,6 +1509,8 @@ def render_regency_card(cfg: dict, wallets: list[Wallet], target, preview: bool)
     for start in range(0, len(wallets), 4):
         draw_regency_accounts(cv, cfg, wallets[start:start + 4], preview)
         cv.showPage()
+        draw_regency_accounts_guide(cv, cfg, preview)
+        cv.showPage()
     cv.save()
     return groups
 
@@ -1363,6 +1529,8 @@ def render_regency(cfg: dict, wallets: list[Wallet], target, preview: bool) -> i
         cv.showPage()
     for start in range(0, len(wallets), 4):
         draw_regency_accounts(cv, cfg, wallets[start:start + 4], preview)
+        cv.showPage()
+        draw_regency_accounts_guide(cv, cfg, preview)
         cv.showPage()
     cv.save()
     return groups
@@ -1616,8 +1784,14 @@ def main() -> None:
     elif cfg["layout"] == "regency":
         print("\n  sheets.pdf : SECRET - print duplex (flip on LONG edge), then delete the file\n"
               "  pages 1-2, 3-4, 5-6, 7-8 : inside + back of each envelope (one A4 leaf each)\n"
-              "  last page(s)            : public account sheet - safe to print separately\n"
+              "  last page(s)            : public account leaf + its BlueWallet guide back - safe to print separately\n"
               "  fold: sides to the centre, bottom up at 80 mm, top down at 189 mm, seal the flaps")
+    elif cfg["layout"] == "regency_card":
+        print("\n  sheets.pdf : SECRET - print duplex (flip on LONG edge), then delete the file\n"
+              "  pages 1-2, 3-4, ...     : inside + back of two card envelopes per A4\n"
+              "  last two pages          : public account leaf + its BlueWallet guide back\n"
+              "  fold: sides to the centre, bottom flap up at 28 mm, top flap down at 82 mm, seal the tab\n"
+              "  the outside face carries no guide line: cut and fold with the inside face up")
     else:
         print("\n  sheets.pdf : SECRET (contains the recovery words) - print on an offline printer (USB), "
               "then delete the file")

@@ -28,11 +28,16 @@ def test_regency_multigroup_public_pages_follow_all_duplex_pairs(tmp_path):
         assert gen.render_sheets(cfg, gen.make_plan(cfg), wallets, {'sheet': pdf}, True) == 2
     pages = subprocess.run(['pdftotext', '-raw', str(pdf), '-'], check=True,
                            capture_output=True, text=True).stdout.split('\f')[:-1]
-    assert len(pages) == 18
+    # 8 duplex leaves + (accounts leaf + its guide back) per group of four
+    assert len(pages) == 20
     for i, wallet in enumerate(wallets):
         assert wallet.serial in pages[2 * i] and wallet.serial in pages[2 * i + 1]
         assert 'art' in pages[2 * i] and 'abandon' not in pages[2 * i + 1]
     assert all('abandon' not in page for page in pages[16:])
+    # each accounts leaf is followed by its own guide back, so duplex stays paired
+    for i in range(2):
+        assert 'BlueWallet' not in pages[16 + 2 * i]
+        assert 'BlueWallet' in pages[17 + 2 * i]
 
 
 def test_regency_card_geometry_is_credit_card_sized_with_a_seal_tab():
@@ -58,7 +63,7 @@ def test_regency_card_two_envelopes_per_a4_and_one_public_sheet(tmp_path):
         assert gen.render_sheets(cfg, plan, wallets, {'sheet': pdf}, True) == 1
     text = subprocess.run(['pdftotext', '-raw', str(pdf), '-'], check=True,
                           capture_output=True, text=True).stdout.split('\f')
-    assert len(text[:-1]) == 5
+    assert len(text[:-1]) == 6
     # page 1: inside of wallets 0 and 1; page 2: their backs
     assert wallets[0].serial in text[0] and wallets[1].serial in text[0]
     assert 'abandon' in text[0]
@@ -103,6 +108,16 @@ def test_regency_card_two_envelopes_per_a4_and_one_public_sheet(tmp_path):
     with Image.open(str(out) + '.png') as image:
         assert set(decode_qrs(image)) == {gen.TEST_ADDRESS} | {
             'https://bitposta.com/s/' + w.serial for w in wallets}
+    # page 6: the reverse of that leaf - the plain-language BlueWallet guide.
+    # It is the sheet the buyer keeps, so it carries no secret and no QR at all.
+    assert 'BlueWallet' in text[5]
+    assert 'BlueWallet' not in text[4]
+    assert 'abandon' not in text[5]
+    out = tmp_path / 'card-6'
+    subprocess.run(['pdftoppm', '-f', '6', '-l', '6', '-scale-to', '3500',
+                    '-singlefile', '-png', str(pdf), str(out)], check=True, capture_output=True)
+    with Image.open(str(out) + '.png') as image:
+        assert decode_qrs(image) == []
     assert pdf.stat().st_mode & 0o777 == 0o600
 
 
@@ -123,7 +138,8 @@ def test_regency_four_envelopes_have_paired_backs_and_one_public_sheet(tmp_path,
         assert gen.render_sheets(cfg, plan, wallets, {'sheet': pdf}, True) == 1
     text = subprocess.run(['pdftotext', '-raw', str(pdf), '-'], check=True,
                           capture_output=True, text=True).stdout.split('\f')
-    assert len(text[:-1]) == 9
+    # 8 duplex leaves + the accounts leaf + its BlueWallet guide back
+    assert len(text[:-1]) == 10
     for i, wallet in enumerate(wallets):
         assert wallet.serial in text[2 * i]
         assert wallet.serial in text[2 * i + 1]
