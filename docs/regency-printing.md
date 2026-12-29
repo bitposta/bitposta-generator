@@ -161,3 +161,21 @@ direction is forced RTL (otherwise a line starting with a digit or a Latin word 
 ordered left-to-right and the step number and "QR" jump to the opposite edge), and
 guillemets are avoided because they are mirrored in an RTL paragraph and print as
 `»…«`.
+
+## Big-photo experiment (`btc_envelope_maker_bigphoto.py`)
+
+A standalone copy of the generator for gift orders that carry a custom photo
+(`--customer-logo`): same CLI and layouts, the original `btc_envelope_maker.py` is
+untouched, and the copy only enlarges the two places the buyer logo is printed.
+Without a photo configured the output is identical to the main generator.
+
+- Card-envelope outside face (back of the top flap): frame 56 x 14 mm -> 78.2 x 44 mm
+  (`CARD_BUYER_LOGO_CY = 109`, `MAX_W = 78.2`, `MAX_H = 44`). A 16:9 image fills it
+  and keeps 3.7 mm clear of the side creases and 5 mm clear of the bottom crease and
+  the seal tab; the Bitcoin mark stays on the tab. Still turned 180 degrees so it
+  reads upright on the sealed packet.
+- Public accounts card (the leaf with two QRs): logo 60 x 9 mm -> 74.7 x 42 mm,
+  centred at (48, 108) mm. To make the room the serial moved to 131, the QR row
+  (32 mm, unchanged) to 53.5, the labels to 49.5, the address to 42 and the lookup
+  link to 37.5; the description block now starts at 33 with height 29 mm, the same
+  8.5 pt font, and ends 4 mm above the bottom edge.

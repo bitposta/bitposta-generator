@@ -12,6 +12,7 @@
   "btc_envelope_maker/address_validation.py",
   "btc_envelope_maker/btc_db.py",
   "btc_envelope_maker/btc_envelope_maker.py",
+  "btc_envelope_maker/btc_envelope_maker_bigphoto.py",
   "btc_envelope_maker/config.example.toml",
   "btc_envelope_maker/fonts/LICENSE",
   "btc_envelope_maker/fonts/Vazir-Code-Hack.ttf",
