@@ -1378,10 +1378,11 @@ def draw_leaf_guides(c, W: float, H: float, *, inside: bool = True) -> None:
     ran edge to edge read like a second cut border and, worse, crowded the text
     sitting near the panel edges.
 
-    The owner asked twice for a cleaner sheet, so two rules now hold:
-      * the VERTICAL creases (the two side folds) carry no mark at all. They read
-        as vertical cut lines and made the leaf look like a grid; the sides are
-        folded to the centre from the panel's own width instead.
+    The owner asked twice for a cleaner sheet, so two rules hold:
+      * the VERTICAL creases (the two side folds) show only a SHORT TICK at the
+        top and bottom edges - the same corner-tick idea as the horizontal
+        creases, so they line up the side folds by eye without putting ink
+        across the packet face;
       * the OUTSIDE face (``inside=False``) carries NO guide line whatsoever -
         no cut border, no crease tick, no seal mark. It is the face the buyer
         holds, and the operator cuts and folds with the secret face up.
@@ -1406,6 +1407,10 @@ def draw_leaf_guides(c, W: float, H: float, *, inside: bool = True) -> None:
     c.setDash(1.2, 1.2)
     tick = FOLD_TICK * mm          # length of each corner tick
     inset = 2 * mm                 # clear of the cut marks
+    # vertical side creases: short ticks from the top and bottom edges only
+    for x in (CARD_PANEL_X * mm, (CARD_PANEL_X + CARD_ENV_W) * mm):
+        c.line(x, inset, x, inset + tick)
+        c.line(x, H - inset - tick, x, H - inset)
     for y in (CARD_BOTTOM_FLAP * mm, CARD_TOP_FOLD * mm):
         c.line(inset, y, inset + tick, y)
         c.line(W - inset - tick, y, W - inset, y)

@@ -139,11 +139,13 @@ sheet:
 
 - CUT: four short SOLID horizontal marks, 25 mm each, one pair at the top edge and
   one at the bottom edge, starting at the leaf's left and right end. There is no
-  box around the leaf and no vertical line anywhere: a printed vertical line either
-  gets folded (the ink cracks) or gets followed (the packet is cut in half).
+  box around the leaf and no vertical line across it: a printed vertical line that
+  runs through the packet either gets folded (the ink cracks) or gets followed
+  (the packet is cut in half).
 - FOLD: a fine hatched/dashed grey tick at both ends of each of the two horizontal
-  creases (14 mm), and nothing at all on the two vertical creases — the sides are
-  folded to the centre from the panel's own width.
+  creases (14 mm), and the same 14 mm tick at the top and bottom edges of each
+  vertical side crease. The side folds are marked only by these four short ticks;
+  nothing vertical runs across the packet face.
 - SEAL: the red dashed line at the seal-tab boundary is the only red line.
 - OUTSIDE FACE: no guide line of any kind. The operator cuts and folds with the
   secret face up.

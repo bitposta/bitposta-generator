@@ -8,8 +8,9 @@ The owner's requirements, stated twice now:
   3. On the paper's top area (the flap with the guidance text), the text is
      centred and kept clear of both hatch lines.
   4. The recovery words are bold.
-  5. No vertical guide line on either face, and the outside face carries no line
-     at all: the vertical marks read as cut lines and the buyer holds that side.
+  5. The vertical side creases carry only a short tick at the top and bottom
+     edges (the owner later asked for them back, but not as a full line), and the
+     outside face carries no line at all: the buyer holds that side.
   6. The only cut mark left is HORIZONTAL and short - a few centimetres in from
      each end of the leaf's top and bottom edge. No closed box around the leaf.
   7. The reverse of the public accounts leaf is the plain-language wallet guide.
@@ -94,15 +95,28 @@ def test_horizontal_crease_ticks_are_symmetric_at_both_ends(monkeypatch):
         assert ends[0] < W * 0.35 and ends[1] > W * 0.65, 'one near the left, one near the right'
 
 
-def test_no_vertical_guide_line_is_drawn_on_the_inside_face(monkeypatch):
-    """The owner: the two vertical marks read as cut lines - they must be gone.
+def test_vertical_creases_have_short_ticks_at_top_and_bottom_only(monkeypatch):
+    """The owner changed his mind: the two side fold marks are back, but only
+    as short ticks from the top and bottom edges, never a line across the packet.
 
-    Only the horizontal creases (bottom flap, top fold) keep their corner ticks;
-    the side folds are made from the panel's own width instead of a printed mark.
+    They sit on the two side creases (CARD_PANEL_X and CARD_PANEL_X+CARD_ENV_W),
+    each with one tick at the bottom edge and one at the top edge, each tick the
+    same short length as the horizontal crease ticks.
     """
     folds = fold_segments(monkeypatch)
+    H = gen.CARD_LEAF_H * gen.mm
     verticals = [s for s in folds if abs(s[0] - s[2]) < 0.01]
-    assert verticals == [], f'no vertical guide line may be printed: {verticals}'
+    assert len(verticals) == 4, 'two side creases x (top tick + bottom tick)'
+    creases = sorted({round(s[0] / gen.mm, 2) for s in verticals})
+    assert creases == [gen.CARD_PANEL_X, round(gen.CARD_PANEL_X + gen.CARD_ENV_W, 2)], \
+        f'vertical ticks must sit on the side creases: {creases}'
+    tick = gen.FOLD_TICK * gen.mm
+    for x1, y1, x2, y2 in verticals:
+        length = abs(y2 - y1)
+        assert abs(length - tick) < 0.01, 'each vertical tick is as short as a horizontal tick'
+        assert length < H * 0.25, 'no vertical mark may run across the packet'
+        assert min(y1, y2) < H * 0.2 or max(y1, y2) > H * 0.8, \
+            'a vertical tick must sit at the bottom or top edge, never mid-leaf'
 
 
 def test_cut_marks_are_short_horizontal_segments_at_the_two_ends(monkeypatch):
