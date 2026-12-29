@@ -8,8 +8,8 @@ also hold nullable PRIVATE contact_type, contact_value and notes (TEXT) for an
 administrator's use. They are not public ledger data: Row, CSV import and list
 never accept, select or export them. Never store recovery words or private keys.
 
-OPTIONAL PUBLIC metadata - public_notes, site_key, site_url, image_url (TEXT,
-default NULL) - is owner-supplied public display data for the customer page and
+OPTIONAL PUBLIC metadata - public_notes, site_key, site_url, image_url, audio_url
+(TEXT, default NULL) - is owner-supplied public display data for the customer page and
 app. It is separate from the private contact columns and only the explicit
 batch-write path (save_rows with these Row fields set) stores it; empty values
 are written as NULL, never as an empty string. list/import do not print them
@@ -76,7 +76,7 @@ def _safe_errors(function):
     return guarded
 
 
-PUBLIC_COLUMNS = ("public_notes", "site_key", "site_url", "image_url")
+PUBLIC_COLUMNS = ("public_notes", "site_key", "site_url", "image_url", "audio_url")
 # A key/value list of public links (instagram, telegram, youtube, ...) stored as
 # JSON text in one nullable column. Kept out of PUBLIC_COLUMNS because it is
 # serialized, not a plain text value.
@@ -158,9 +158,10 @@ def _links_cell(text: str | None):
 class Row:
     """Public ledger input only: no contact metadata, recovery words or keys.
 
-    The four optional public fields are owner-supplied display data. They are
+    The five optional public fields are owner-supplied display data. They are
     NEVER populated from private contact columns; only explicit CSV columns or
-    the explicit batch-write path set them."""
+    the explicit batch-write path set them. audio_url is appended after
+    public_links so existing positional constructors are unchanged."""
     serial: str
     address: str
     jalali_datetime: str = ""
@@ -170,6 +171,8 @@ class Row:
     site_url: str | None = None
     image_url: str | None = None
     public_links: dict | str | None = None
+    # Appended last so every existing positional Row(...) call keeps its meaning.
+    audio_url: str | None = None
 
 
 # --------------------------------------------------------------------------------------
@@ -265,6 +268,7 @@ def _ddl(kind: str, table: str) -> str:
             "contact_value TEXT DEFAULT NULL, notes TEXT DEFAULT NULL, "
             "public_notes TEXT DEFAULT NULL, site_key TEXT DEFAULT NULL, "
             "site_url TEXT DEFAULT NULL, image_url TEXT DEFAULT NULL, "
+            "audio_url TEXT DEFAULT NULL, "
             "public_links TEXT DEFAULT NULL)")
 
 
@@ -354,10 +358,11 @@ def migrate_contact_columns(url: str, table: str = DEFAULT_TABLE) -> None:
 
 @_safe_errors
 def migrate_public_columns(url: str, table: str = DEFAULT_TABLE) -> None:
-    """Explicit, idempotent, locked migration that adds ONLY the four public columns.
+    """Explicit, idempotent, locked migration that adds ONLY the public columns.
 
-    Adds public_notes, site_key, site_url, image_url as nullable TEXT DEFAULT NULL
-    on an existing wallets table. Never touches contact_type/contact_value/notes,
+    Adds public_notes, site_key, site_url, image_url, audio_url, public_links as
+    nullable TEXT DEFAULT NULL on an existing wallets table. Never touches
+    contact_type/contact_value/notes,
     never reads or updates row values, and never grants permissions. Re-running on
     an already-migrated table is a no-op. SQLite uses BEGIN IMMEDIATE; PostgreSQL
     uses SET LOCAL lock_timeout=2s, statement_timeout=10s and an ACCESS EXCLUSIVE
@@ -461,7 +466,7 @@ def check(url: str, table: str = DEFAULT_TABLE) -> None:
 def save_rows(url: str, table: str, rows: list[Row], *, skip_existing: bool = False) -> tuple[int, int]:
     """Insert rows in ONE transaction (all or nothing). Returns (inserted, already_present).
 
-    Only public ledger columns plus the four optional public metadata columns are
+    Only public ledger columns plus the optional public metadata columns are
     written. Existing tables are never migrated; existing private metadata is
     neither read nor overwritten. Blank public values are stored as NULL.
 
@@ -540,7 +545,7 @@ def list_rows(url: str, table: str = DEFAULT_TABLE, limit: int = 20) -> list[tup
 
 
 EXPORT_COLUMNS = ("serial", "address", "jalali_datetime", "created_utc",
-                  "site_key", "site_url", "image_url", "public_notes", LINKS_COLUMN)
+                  "site_key", "site_url", "image_url", "audio_url", "public_notes", LINKS_COLUMN)
 
 
 @_safe_errors
@@ -598,7 +603,8 @@ def read_ledger(path: Path) -> list[Row]:
                             _public_value(d.get("site_key")),
                             _public_value(d.get("site_url")),
                             _public_value(d.get("image_url")),
-                            _links_value(_links_cell(d.get("public_links")))))
+                            _links_value(_links_cell(d.get("public_links"))),
+                            audio_url=_public_value(d.get("audio_url"))))
     if not rows:
         raise DbError("ledger contains no rows")
     return rows

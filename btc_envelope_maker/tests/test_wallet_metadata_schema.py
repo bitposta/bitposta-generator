@@ -22,8 +22,11 @@ sys.path.insert(0, str(GENERATOR_PATH))
 import btc_db
 
 CONTACT_COLUMNS = ("contact_type", "contact_value", "notes")
-OPTIONAL_PUBLIC_COLUMNS = ("public_notes", "site_key", "site_url", "image_url")
+OPTIONAL_PUBLIC_COLUMNS = ("public_notes", "site_key", "site_url", "image_url", "audio_url")
 PUBLIC_COLUMNS = ("serial", "address", "jalali_datetime", "created_utc")
+# Row keeps audio_url last (after public_links) so existing positional calls work.
+ROW_FIELDS = PUBLIC_COLUMNS + ("public_notes", "site_key", "site_url", "image_url",
+                              "public_links", "audio_url")
 
 
 class SQLiteMetadataSchema(unittest.TestCase):
@@ -203,8 +206,7 @@ class SQLiteMetadataSchema(unittest.TestCase):
         self.assertEqual(tuple(self.columns()), PUBLIC_COLUMNS)
 
     def test_public_row_csv_import_and_list_never_expose_or_overwrite_private_metadata(self):
-        self.assertEqual(tuple(field.name for field in fields(btc_db.Row)),
-                         PUBLIC_COLUMNS + OPTIONAL_PUBLIC_COLUMNS + (btc_db.LINKS_COLUMN,))
+        self.assertEqual(tuple(field.name for field in fields(btc_db.Row)), ROW_FIELDS)
         with self.assertRaises(TypeError):
             btc_db.Row("fixture-1", "public-address-1", contact_type="email")
         btc_db.check(self.url)

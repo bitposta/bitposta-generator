@@ -212,7 +212,7 @@ class PublicLinksDatabase(unittest.TestCase):
                  "profile": "https://example.invalid/a;b?x=1&y=2"}
         public = dict(public_notes='یادداشت، "عمومی"\nخط دوم', site_key="bitposta.com",
                       site_url="https://bitposta.com/", image_url="https://bitposta.com/test.png",
-                      public_links=links)
+                      audio_url="https://bitposta.com/test.mp3", public_links=links)
         cfg = dict(public, explorer_url="https://mempool.space/address/",
                    contact="PRIVATE-CONTACT", notes="PRIVATE-NOTES")
         wallets = [generator.Wallet("fixture-1", SYNTHETIC_ADDRESS, "NOT-A-RECOVERY-PHRASE", 1, 1),
@@ -221,11 +221,12 @@ class PublicLinksDatabase(unittest.TestCase):
         rows = btc_db.read_ledger(ledger)
         self.assertEqual(btc_db.save_rows(self.url, "wallets", rows, skip_existing=True), (2, 0))
         with self.database() as conn:
-            stored = conn.execute("SELECT public_notes, site_key, site_url, image_url, public_links "
-                                  "FROM wallets ORDER BY serial").fetchall()
+            stored = conn.execute("SELECT public_notes, site_key, site_url, image_url, audio_url, "
+                                  "public_links FROM wallets ORDER BY serial").fetchall()
         for row in stored:
-            self.assertEqual(row[:4], tuple(public[key] for key in btc_db.PUBLIC_COLUMNS))
-            self.assertEqual(json.loads(row[4]), links)
+            self.assertEqual(row[:len(btc_db.PUBLIC_COLUMNS)],
+                             tuple(public[key] for key in btc_db.PUBLIC_COLUMNS))
+            self.assertEqual(json.loads(row[len(btc_db.PUBLIC_COLUMNS)]), links)
         with ledger.open(encoding="utf-8-sig", newline="") as stream:
             exported = list(csv.DictReader(stream))
         self.assertEqual([row["slot"] for row in exported], ["1", "2"])
@@ -247,7 +248,7 @@ class PublicLinksDatabase(unittest.TestCase):
         self.assertEqual(btc_db.save_rows(self.url, "wallets", rows), (1, 0))
         with self.database() as conn:
             self.assertEqual(conn.execute("SELECT public_notes, site_key, site_url, image_url, "
-                                          "public_links FROM wallets").fetchone(), (None,) * 5)
+                                          "audio_url, public_links FROM wallets").fetchone(), (None,) * 6)
 
     def test_reimport_does_not_repair_existing_public_metadata(self):
         btc_db.save_rows(self.url, "wallets", [btc_db.Row("fixture-1", SYNTHETIC_ADDRESS)])
@@ -277,7 +278,10 @@ class PublicLinksDatabase(unittest.TestCase):
         out = Path(self.directory.name) / "export.csv"
         self.assertEqual(btc_db.export_rows(self.url, "wallets", out), 1)
         text = out.read_text(encoding="utf-8-sig")
-        self.assertIn("public_links", text.splitlines()[0])
+        header = text.splitlines()[0]
+        self.assertTrue(header.endswith("image_url,audio_url,public_notes,public_links"),
+                        header)
+        self.assertIn("public_links", header)
         # Values are percent-escaped so `;` and `=` inside them cannot break the flat form.
         self.assertIn("instagram=https%3A%2F%2Finstagram.com%2Fbtc4fun", text)
         self.assertIn("telegram=https%3A%2F%2Ft.me%2Fbtc4fun", text)

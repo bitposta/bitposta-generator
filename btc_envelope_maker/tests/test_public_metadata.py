@@ -32,7 +32,7 @@ _spec.loader.exec_module(generator)
 
 SYNTHETIC_ADDRESS = encode("bc", 0, list(range(20)))
 SYNTHETIC_ADDRESS_2 = encode("bc", 0, list(range(1, 21)))
-OPTIONAL = ("public_notes", "site_key", "site_url", "image_url")
+OPTIONAL = ("public_notes", "site_key", "site_url", "image_url", "audio_url")
 PRIVATE = ("contact_type", "contact_value", "notes")
 
 
@@ -118,11 +118,13 @@ class NullSemanticsTests(unittest.TestCase):
         btc_db.save_rows(self.url, "wallets", [
             btc_db.Row("fixture-1", SYNTHETIC_ADDRESS, "", "", "", "   ", "", ""),
             btc_db.Row("fixture-2", SYNTHETIC_ADDRESS_2, public_notes="note", site_key="bitposta.com",
-                       site_url="https://bitposta.com/", image_url="https://bitposta.com/x.png"),
+                       site_url="https://bitposta.com/", image_url="https://bitposta.com/x.png",
+                       audio_url="https://bitposta.com/x.mp3"),
         ])
-        self.assertEqual(self.stored("fixture-1"), (None, None, None, None))
+        self.assertEqual(self.stored("fixture-1"), (None, None, None, None, None))
         self.assertEqual(self.stored("fixture-2"),
-                         ("note", "bitposta.com", "https://bitposta.com/", "https://bitposta.com/x.png"))
+                         ("note", "bitposta.com", "https://bitposta.com/", "https://bitposta.com/x.png",
+                          "https://bitposta.com/x.mp3"))
 
     def test_plain_ledger_insert_stays_backwards_compatible(self):
         # No public values -> the historical 4-column INSERT, so a pre-migration
@@ -133,26 +135,34 @@ class NullSemanticsTests(unittest.TestCase):
         self.assertEqual(btc_db.save_rows(self.url, "wallets", [btc_db.Row("fixture-1", SYNTHETIC_ADDRESS)]),
                          (1, 0))
         btc_db.migrate_public_columns(self.url)
-        self.assertEqual(self.stored("fixture-1"), (None, None, None, None))
+        self.assertEqual(self.stored("fixture-1"), (None, None, None, None, None))
 
     def test_csv_optional_columns_are_read_and_private_columns_are_ignored(self):
         ledger = Path(self.directory.name) / "ledger.csv"
         ledger.write_text(
             "serial,address,jalali_datetime,created_utc,contact_type,contact_value,notes,"
-            "public_notes,site_key,site_url,image_url\n"
+            "public_notes,site_key,site_url,image_url,audio_url\n"
             f"fixture-1,{SYNTHETIC_ADDRESS},,,phone,PRIVATE,PRIVATE,public note,bitposta.com,"
-            "https://bitposta.com/,https://bitposta.com/x.png\n"
-            f"fixture-2,{SYNTHETIC_ADDRESS_2},,,,,,,,,,\n", encoding="utf-8")
+            "https://bitposta.com/,https://bitposta.com/x.png,https://bitposta.com/x.mp3\n"
+            f"fixture-2,{SYNTHETIC_ADDRESS_2},,,,,,,,,,,\n", encoding="utf-8")
         rows = btc_db.read_ledger(ledger)
         self.assertEqual(rows[0].public_notes, "public note")
         self.assertEqual(rows[0].site_key, "bitposta.com")
         self.assertEqual(rows[0].site_url, "https://bitposta.com/")
         self.assertEqual(rows[0].image_url, "https://bitposta.com/x.png")
+        self.assertEqual(rows[0].audio_url, "https://bitposta.com/x.mp3")
         self.assertEqual(rows[1].public_notes, None)
+        self.assertEqual(rows[1].audio_url, None)
         self.assertNotIn("PRIVATE", repr(rows))
         # List never selects or prints the optional columns either.
         btc_db.save_rows(self.url, "wallets", rows, skip_existing=True)
         self.assertTrue(all(len(row) == 4 for row in btc_db.list_rows(self.url)))
+
+    def test_export_columns_place_audio_url_after_image_url(self):
+        columns = btc_db.EXPORT_COLUMNS
+        self.assertEqual(columns[columns.index("image_url") + 1], "audio_url")
+        self.assertEqual(columns[-1], btc_db.LINKS_COLUMN)
+        self.assertTrue(set(btc_db.PUBLIC_COLUMNS).issubset(columns))
 
 
 class ConfigValidationTests(unittest.TestCase):
@@ -180,26 +190,40 @@ class ConfigValidationTests(unittest.TestCase):
     def test_valid_values_are_accepted(self):
         cfg = generator.load_config(self.config(
             public_notes="یادداشت\nبا خط دوم", site_key="bitposta.com",
-            site_url="https://bitposta.com/p", image_url="https://bitposta.com/static/logo.png"))
+            site_url="https://bitposta.com/p", image_url="https://bitposta.com/static/logo.png",
+            audio_url="https://bitposta.com/static/voice.mp3"))
         self.assertEqual(cfg["public_notes"], "یادداشت\nبا خط دوم")
         self.assertEqual(cfg["site_url"], "https://bitposta.com/p")
+        self.assertEqual(cfg["image_url"], "https://bitposta.com/static/logo.png")
+        self.assertEqual(cfg["audio_url"], "https://bitposta.com/static/voice.mp3")
 
     def test_http_url_is_rejected(self):
         self.assert_rejected(site_key="bitposta.com", site_url="http://bitposta.com/")
+        self.assert_rejected(image_url="http://bitposta.com/x.png")
+        self.assert_rejected(audio_url="http://bitposta.com/x.mp3")
 
-    def test_wrong_host_is_rejected_for_site_and_image(self):
+    def test_wrong_host_is_rejected_for_site_image_and_audio(self):
         self.assert_rejected(site_key="x", site_url="https://evil.invalid/")
         self.assert_rejected(image_url="https://evil.invalid/x.png")
+        self.assert_rejected(audio_url="https://evil.invalid/x.mp3")
 
     def test_port_userinfo_and_query_are_rejected(self):
         for url in ("https://bitposta.com:8443/", "https://user@bitposta.com/", "https://bitposta.com/?a=1"):
             with self.subTest(url=url):
                 self.assert_rejected(image_url=url)
+                self.assert_rejected(audio_url=url)
 
     def test_overlong_values_are_rejected(self):
         self.assert_rejected(public_notes="x" * 501)
         self.assert_rejected(site_key="k" * 65)
         self.assert_rejected(image_url="https://bitposta.com/" + "x" * 600)
+        self.assert_rejected(audio_url="https://bitposta.com/" + "x" * 600)
+
+    def test_audio_url_uses_the_same_host_allowlist_as_image_url(self):
+        cfg = generator.load_config(self.config(
+            audio_url="https://cdn.example.invalid/voice.mp3",
+            public_url_hosts="cdn.example.invalid"))
+        self.assertEqual(cfg["audio_url"], "https://cdn.example.invalid/voice.mp3")
 
     def test_control_and_bidi_characters_are_rejected_in_notes(self):
         for text in ("a\u0000b", "a\u202eb", "a\ufeffb"):

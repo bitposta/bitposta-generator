@@ -119,6 +119,7 @@ DEFAULTS = {
     "site_key": "",
     "site_url": "",
     "image_url": "",
+    "audio_url": "",
     "public_url_hosts": "",
     "public_links": {},
 }
@@ -231,7 +232,7 @@ def normalize_public_links(value) -> dict:
             clean[label] = accepted
     return clean
 
-# Hosts allowed for the optional public site_url / image_url values.
+# Hosts allowed for the optional public site_url / image_url / audio_url values.
 PUBLIC_URL_HOSTS = frozenset({"bitposta.com", "btc.saeb.id.ir"})
 SITE_KEY_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
 # Control and format characters (incl. bidi overrides) are never allowed in public text.
@@ -320,7 +321,7 @@ def load_config(path: Path) -> dict:
     sheet_dims(cfg["sheet_size"])
 
     # Optional public metadata: empty means NULL; never private contact data.
-    for k in ("public_notes", "site_key", "site_url", "image_url", "public_url_hosts"):
+    for k in ("public_notes", "site_key", "site_url", "image_url", "audio_url", "public_url_hosts"):
         need(isinstance(cfg[k], str), f"'{k}' must be a string.")
         cfg[k] = cfg[k].strip()
     need(len(cfg["public_notes"]) <= 500, "'public_notes' must be at most 500 characters.")
@@ -328,7 +329,7 @@ def load_config(path: Path) -> dict:
     need(not cfg["site_key"] or SITE_KEY_RE.fullmatch(cfg["site_key"]) is not None,
          "'site_key' must be 1-64 characters: A-Z a-z 0-9 . _ -")
     hosts = public_url_hosts(cfg)
-    for k in ("site_url", "image_url"):
+    for k in ("site_url", "image_url", "audio_url"):
         need(not cfg[k] or valid_public_url(cfg[k], hosts),
              f"'{k}' must be an https URL (max 512 chars, no userinfo/port/query) on an allowed host: "
              + ", ".join(sorted(hosts)))
@@ -1565,7 +1566,7 @@ def render_sheets(cfg: dict, plan: Plan, wallets: list[Wallet], targets: dict, p
 
 
 def write_ledger(path: Path, cfg: dict, wallets: list[Wallet], human_dt: str, now: str) -> None:
-    public_columns = ("public_notes", "site_key", "site_url", "image_url")
+    public_columns = ("public_notes", "site_key", "site_url", "image_url", "audio_url")
     public = [cfg.get(name) or "" for name in public_columns]
     # Config links are already normalized; JSON preserves separators and Unicode.
     public.append(json.dumps(cfg["public_links"], ensure_ascii=False, sort_keys=True,
@@ -1763,7 +1764,8 @@ def main() -> None:
             rows = [btc_db.Row(r.serial, r.address, human, created,
                                cfg["public_notes"] or None, cfg["site_key"] or None,
                                cfg["site_url"] or None, cfg["image_url"] or None,
-                               cfg["public_links"] or None) for r in wallets]
+                               cfg["public_links"] or None, audio_url=cfg["audio_url"] or None)
+                       for r in wallets]
             n_ins, _ = btc_db.save_rows(db_url, db_table, rows)
             db_msg = f"Database: {n_ins} wallet(s) saved to table '{db_table}' ({btc_db.describe(db_url)})"
         except btc_db.DbError as e:
